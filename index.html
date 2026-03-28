@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>超市折扣雷达 · Oakville</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f; --surface: #13131a; --card: #1a1a25;
+    --border: rgba(255,255,255,0.07); --accent: #ff5733;
+    --accent2: #ffb347; --accent3: #00d9a6; --text: #f0f0f0;
+    --muted: #888;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh; display: flex; flex-direction: column;
+  }
+
+  header {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(10,10,15,0.85); backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem; display: flex; align-items: center; gap: 1.5rem; height: 64px;
+  }
+
+  .logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.25rem; }
+  .logo span { color: var(--accent); }
+
+  .search-bar { flex: 1; max-width: 460px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 0 1rem; display: flex; align-items: center; }
+  .search-bar input { background: none; border: none; outline: none; color: var(--text); width: 100%; padding: 0.65rem 0; }
+
+  .postal-group {
+    display: flex; align-items: center; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; overflow: hidden;
+  }
+  .postal-group input { background: none; border: none; outline: none; color: var(--text); padding: 0.65rem 0.75rem; width: 110px; }
+
+  .fetch-btn { background: var(--accent); color: white; border: none; cursor: pointer; padding: 0.55rem 1.3rem; border-radius: 8px; font-weight: 600; }
+
+  main { display: flex; flex: 1; gap: 2rem; padding: 2rem; max-width: 1600px; margin: 0 auto; width: 100%; }
+  .left-panel { flex: 1; display: flex; flex-direction: column; }
+  .right-panel { 
+    width: 340px; background: var(--surface); border: 1px solid var(--border); 
+    border-radius: 14px; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.2rem;
+  }
+
+  .result-count { margin-bottom: 1rem; font-size: 1.05rem; color: var(--accent2); }
+
+  .sort-buttons { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .sort-btn {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+    padding: 0.45rem 1.1rem; font-size: 0.85rem; cursor: pointer;
+  }
+  .sort-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+
+  .filter-row { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+  .filter-label { font-size: 0.82rem; color: var(--muted); white-space: nowrap; }
+
+  .filter-chip {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+    padding: 0.4rem 1rem; font-size: 0.85rem; cursor: pointer;
+  }
+  .filter-chip.active { background: rgba(255,87,51,0.12); border-color: var(--accent); color: var(--accent); }
+
+  .filter-actions button {
+    background: var(--surface); color: var(--text); border: 1px solid var(--border);
+    padding: 0.45rem 1.1rem; border-radius: 8px; font-size: 0.85rem; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .filter-actions button:hover { background: rgba(255,179,71,0.15); border-color: var(--accent2); }
+  .filter-actions button:first-child { color: #ff5733; }
+
+  .deals-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 1.3rem; flex: 1;
+  }
+
+  .deal-card {
+    background: var(--card); border: 2px solid transparent; border-radius: 14px; overflow: hidden;
+    transition: all .2s; cursor: pointer; position: relative;
+  }
+  .deal-card.in-cart { border-color: #ffb347; box-shadow: 0 0 0 3px rgba(255,179,71,0.25); }
+
+  .card-img {
+    height: 195px; background: #222; position: relative; display: flex; align-items: center; justify-content: center;
+  }
+  .card-img img { width: 100%; height: 100%; object-fit: contain; background: #f8f8f8; }
+
+  .store-tag, .unit-tag, .quantity-tag, .discount-badge { position: absolute; background: rgba(0,0,0,0.75); color: white; font-size: 0.75rem; padding: 0.25rem 0.7rem; border-radius: 6px; }
+  .unit-tag { bottom: 12px; left: 12px; background: rgba(0,0,0,0.7); color: #ffb347; }
+  .quantity-tag { bottom: 12px; right: 12px; background: var(--accent3); color: #000; font-weight: 700; }
+  .discount-badge { top: 12px; right: 50px; background: var(--accent); }
+
+  .favorite-btn {
+    position: absolute; top: 12px; right: 12px; background: transparent; color: #ff69b4;
+    border: none; font-size: 1.5rem; cursor: pointer; width: 36px; height: 36px;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform 0.2s;
+  }
+  .favorite-btn:hover { transform: scale(1.15); }
+  .favorite-btn.active { color: #ff2d55; }
+
+  .card-body { padding: 1rem; }
+
+  .panel-title { font-size: 1.1rem; margin-bottom: 0.8rem; }
+
+  .cart-item {
+    display: flex; justify-content: space-between; align-items: center; padding: 0.9rem 0; border-bottom: 1px solid var(--border); cursor: pointer;
+  }
+
+  .cart-qty {
+    display: flex; align-items: center; gap: 4px; background: var(--surface); border-radius: 9999px; padding: 4px;
+    border: 1px solid var(--border);
+  }
+  .cart-qty button {
+    width: 32px; height: 32px; border: none; background: rgba(255,255,255,0.08); color: var(--accent3);
+    font-size: 1.3rem; font-weight: 600; border-radius: 50%; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .cart-qty button:hover { background: var(--accent3); color: #000; }
+
+  .cart-total {
+    margin-top: auto; padding-top: 1rem; border-top: 2px solid var(--accent2);
+    font-size: 1.1rem; font-weight: 600;
+  }
+
+  #cartItems { overflow-y: auto; overflow-x: hidden; }
+
+  .modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: none; align-items: center; justify-content: center; z-index: 999;
+  }
+  .modal-content {
+    background: var(--card); border-radius: 18px; width: 92%; max-width: 880px; max-height: 92vh; overflow-y: auto; padding: 2rem;
+  }
+  .close-btn {
+    position: absolute; top: 15px; right: 20px; font-size: 2.2rem; color: #ff5733; cursor: pointer; background: none; border: none;
+  }
+
+  .compare-section { display: flex; gap: 2rem; }
+  .compare-column { flex: 1; }
+  .compare-column h3 { margin-bottom: 1rem; color: var(--accent2); border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; }
+
+  .store-group { margin-bottom: 1.3rem; }
+  .store-group h4 { margin: 0.8rem 0 0.5rem; color: var(--accent3); font-size: 0.96rem; }
+  .item-row { 
+    display: flex; justify-content: space-between; padding: 0.55rem 0.6rem; font-size: 0.93rem; 
+    cursor: pointer; border-radius: 8px; transition: all 0.2s;
+  }
+  .item-row:hover { background: rgba(255,255,255,0.06); }
+  .changed { color: #00d9a6; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><span>●</span> 折扣<span>雷达</span></div>
+  <div class="search-bar">
+    <input type="text" id="searchInput" placeholder="搜索商品… steak, milk, egg" onkeypress="if(event.key==='Enter') fetchDeals()">
+  </div>
+  <div style="display:flex; gap:0.8rem;">
+    <div class="postal-group">
+      <span>📍</span>
+      <input id="postalInput" type="text" value="L6J1H1" maxlength="7" placeholder="邮编">
+    </div>
+    <button class="fetch-btn" id="fetchBtn" onclick="fetchDeals()">获取数据</button>
+  </div>
+</header>
+
+<main>
+  <div class="left-panel">
+    <div class="result-count" id="resultCount">准备就绪</div>
+    <div class="sort-buttons" id="sortButtons"></div>
+
+    <div class="filter-row">
+      <span class="filter-label">超市筛选</span>
+      <div id="storeFilters" style="display:flex; gap:0.5rem; flex-wrap:wrap;"></div>
+      <div class="filter-actions" style="display:flex; gap:0.6rem;">
+        <button onclick="selectAllStores()">全选</button>
+        <button onclick="clearAllStores()">清空</button>
+      </div>
+    </div>
+
+    <div class="deals-grid" id="dealsGrid"></div>
+  </div>
+
+  <div class="right-panel">
+    <h3 class="panel-title">🛒 购物清单 <span id="cartCount" style="color:var(--accent3);">(0)</span></h3>
+    <div id="cartItems" style="flex:1; overflow-y:auto; overflow-x:hidden;"></div>
+    
+    <div class="cart-total">
+      总计 <span id="cartTotal">$0.00</span>
+    </div>
+
+    <div style="display:flex; gap:0.8rem; margin-top:1rem;">
+      <button onclick="clearCart()" style="flex:1; padding:0.85rem; background:#ff5733; color:white; border:none; border-radius:8px; cursor:pointer; font-weight:600;">清空清单</button>
+      <button onclick="startOptimization()" style="flex:1; padding:0.85rem; background:#00d9a6; color:#000; border:none; border-radius:8px; cursor:pointer; font-weight:600;">优化清单</button>
+    </div>
+
+    <div style="text-align:center; margin-top:1rem; padding-top:1rem; border-top:1px solid var(--border);">
+      <button onclick="toggleFavoritesPanel()" style="background:none; border:none; color:#ff69b4; cursor:pointer;">
+        ❤️ 查看我的收藏 (<span id="favCount">0</span>)
+      </button>
+    </div>
+  </div>
+</main>
+
+<!-- 优化结果对比模态框 -->
+<div class="modal" id="optimizeModal">
+  <div class="modal-content" style="position:relative;">
+    <button class="close-btn" onclick="hideOptimizationModal()">×</button>
+    <h2>优化结果对比</h2>
+    <p id="optimizeSummary" style="color:var(--muted); margin:1rem 0 1.5rem;"></p>
+
+    <div class="compare-section">
+      <div class="compare-column">
+        <h3>📋 原清单</h3>
+        <div id="originalCart"></div>
+      </div>
+      <div class="compare-column">
+        <h3>✨ 优化后</h3>
+        <div id="optimizedCart"></div>
+      </div>
+    </div>
+
+    <div style="margin-top:2rem; display:flex; gap:1rem; justify-content:center; flex-wrap:wrap;">
+      <button onclick="applyOptimization()" style="padding:0.95rem 2.4rem; background:var(--accent3); color:#000; border:none; border-radius:12px; font-weight:700;">应用优化结果</button>
+      <button onclick="switchToStoreOptimization()" style="padding:0.95rem 2rem; background:var(--surface); border:1px solid var(--accent2); color:var(--accent2); border-radius:12px;">按超市优化</button>
+      <button onclick="hideOptimizationModal()" style="padding:0.95rem 2rem; background:var(--surface); border:1px solid var(--border); border-radius:12px;">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 商品详情模态框 -->
+<div class="modal" id="itemDetailModal">
+  <div class="modal-content" style="position:relative; max-width:640px;">
+    <button class="close-btn" onclick="hideItemDetail()">×</button>
+    <div id="detailContent"></div>
+  </div>
+</div>
+
+<!-- 收藏面板 -->
+<div class="modal" id="favoritesModal">
+  <div class="modal-content" style="position:relative; max-width:520px;">
+    <button class="close-btn" onclick="hideFavoritesPanel()">×</button>
+    <h2>❤️ 我的收藏</h2>
+    <div id="favoritesList" style="margin-top:1.5rem;"></div>
+  </div>
+</div>
+
+<script>
+// ==================== 状态 ====================
+let allDeals = [];
+let currentFilteredDeals = [];
+let activeStores = new Set();
+let currentSort = 'discount';
+let cart = [];
+let favorites = [];
+let searchHistory = [];
+let tempOptimizedCart = null;
+
+// ==================== 工具函数 ====================
+function getImageUrl(item) {
+  if (!item) return '';
+  return item.clean_image_url || item.clipping_image_url || item.image_url || item.large_image_url || '';
+}
+
+function extractUnit(text) {
+  if (!text) return '';
+  const match = text.match(/(\d+\.?\d*)\s*(lb|kg|g|ml|l|pk|pack|pcs|dozen|each)/i);
+  return match ? match[0] : '';
+}
+
+function nameSimilarity(a, b) {
+  if (!a || !b) return 0;
+  const aa = a.toLowerCase().trim();
+  const bb = b.toLowerCase().trim();
+  if (aa === bb) return 1;
+  if (aa.includes(bb) || bb.includes(aa)) return 0.85;
+  return 0;
+}
+
+function filterAndDeduplicate(items) {
+  const seen = new Set();
+  return items.filter(item => {
+    const price = parseFloat(item.current_price);
+    if (!price || isNaN(price)) return false;
+    const key = `${item.name?.trim()}|${price}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+// ==================== 主搜索 ====================
+async function fetchDeals() {
+  const btn = document.getElementById('fetchBtn');
+  const query = document.getElementById('searchInput').value.trim() || 'steak';
+  const postal = document.getElementById('postalInput').value.trim() || 'L6J1H1';
+
+  btn.disabled = true;
+  btn.textContent = '加载中...';
+
+  document.getElementById('dealsGrid').innerHTML = `<div style="text-align:center;padding:4rem 0;color:var(--muted);">搜索中...</div>`;
+
+  try {
+    const url = `/api/flipp?q=${encodeURIComponent(query)}&postal_code=${postal}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const data = await res.json();
+    let rawItems = data.items || data.ecom_items || [];
+    allDeals = filterAndDeduplicate(rawItems);
+    searchHistory = [...searchHistory, ...allDeals].slice(-400);
+
+    document.getElementById('resultCount').textContent = `找到 ${allDeals.length} 个有效商品`;
+
+    if (allDeals.length === 0) {
+      document.getElementById('dealsGrid').innerHTML = `<div style="text-align:center;padding:4rem 0;color:var(--muted);">没有找到有效商品</div>`;
+    } else {
+      currentFilteredDeals = [...allDeals];
+      renderSortButtons();
+      renderDeals(currentFilteredDeals);
+      setupStoreFilters();
+    }
+  } catch (err) {
+    document.getElementById('dealsGrid').innerHTML = `<div style="text-align:center;padding:4rem 0;color:#ff5733;">连接失败，请检查本地服务是否运行</div>`;
+  }
+
+  btn.disabled = false;
+  btn.textContent = '获取数据';
+}
+
+// ==================== 排序、筛选、渲染 ====================
+function renderSortButtons() {
+  const container = document.getElementById('sortButtons');
+  const options = [
+    {value:'discount', label:'折扣最大'},
+    {value:'save_amount', label:'省钱最多'},
+    {value:'price_asc', label:'价格↑'},
+    {value:'price_desc', label:'价格↓'}
+  ];
+  container.innerHTML = options.map(opt => `
+    <div class="sort-btn ${opt.value === currentSort ? 'active' : ''}" onclick="changeSort('${opt.value}')">${opt.label}</div>
+  `).join('');
+}
+
+function changeSort(type) {
+  currentSort = type;
+  renderSortButtons();
+  applyFilters();
+}
+
+function setupStoreFilters() {
+  const stores = [...new Set(allDeals.map(d => d.merchant_name || d.merchant).filter(Boolean))].sort();
+  activeStores = new Set(stores);
+  document.getElementById('storeFilters').innerHTML = stores.map(s => `
+    <div class="filter-chip active" data-store="${s}" onclick="toggleStore(this)">${s}</div>
+  `).join('');
+}
+
+function toggleStore(el) {
+  const store = el.dataset.store;
+  activeStores.has(store) ? activeStores.delete(store) : activeStores.add(store);
+  el.classList.toggle('active');
+  applyFilters();
+}
+
+function selectAllStores() {
+  document.querySelectorAll('.filter-chip').forEach(el => el.classList.add('active'));
+  activeStores = new Set([...document.querySelectorAll('.filter-chip')].map(el => el.dataset.store));
+  applyFilters();
+}
+
+function clearAllStores() {
+  document.querySelectorAll('.filter-chip').forEach(el => el.classList.remove('active'));
+  activeStores.clear();
+  applyFilters();
+}
+
+function applyFilters() {
+  let filtered = allDeals.filter(item => activeStores.has(item.merchant_name || item.merchant));
+
+  filtered.sort((a, b) => {
+    const pa = parseFloat(a.current_price || 0);
+    const pb = parseFloat(b.current_price || 0);
+    const oa = parseFloat(a.original_price || pa*1.3);
+    const ob = parseFloat(b.original_price || pb*1.3);
+    if (currentSort === 'price_asc') return pa - pb;
+    if (currentSort === 'price_desc') return pb - pa;
+    if (currentSort === 'discount') return (ob - pb) - (oa - pa);
+    if (currentSort === 'save_amount') return (oa - pa) - (ob - pb);
+    return 0;
+  });
+
+  currentFilteredDeals = filtered;
+  renderDeals(currentFilteredDeals);
+}
+
+function renderDeals(deals) {
+  const grid = document.getElementById('dealsGrid');
+  grid.innerHTML = deals.map((item, i) => {
+    const price = parseFloat(item.current_price || 0);
+    const wasPrice = parseFloat(item.original_price || price * 1.3);
+    const discount = wasPrice > price ? Math.round(((wasPrice - price) / wasPrice) * 100) : 0;
+    const unit = extractUnit(item.description || item.name || '');
+    const storeName = item.merchant_name || item.merchant || 'Flipp';
+    const imgUrl = getImageUrl(item);
+    const isFavorited = favorites.some(f => f.name === item.name && Math.abs(f.price - price) < 0.01);
+
+    const inCartItem = cart.find(c => c.name === item.name && Math.abs(c.price - price) < 0.01);
+    const qtyInCart = inCartItem ? inCartItem.quantity : 0;
+
+    return `
+      <div class="deal-card ${qtyInCart > 0 ? 'in-cart' : ''}">
+        <div class="card-img" onclick="addToCart(${i}); event.stopImmediatePropagation();">
+          ${imgUrl ? `<img src="${imgUrl}" onerror="this.style.display='none'">` : `<span style="font-size:4.5rem">🛍️</span>`}
+          <div class="store-tag">${storeName}</div>
+          ${unit ? `<div class="unit-tag">${unit}</div>` : ''}
+          ${qtyInCart > 0 ? `<div class="quantity-tag">${qtyInCart}</div>` : ''}
+          ${discount > 10 ? `<div class="discount-badge">-${discount}%</div>` : ''}
+          <button class="favorite-btn ${isFavorited ? 'active' : ''}" onclick="toggleFavorite(${i}); event.stopImmediatePropagation();">
+            ${isFavorited ? '❤️' : '♡'}
+          </button>
+        </div>
+        <div class="card-body" onclick="addToCart(${i})">
+          <div class="card-name">${item.name}</div>
+          <div class="card-desc">${(item.description || '').substring(0, 65)}...</div>
+          <div class="card-price-row">
+            <span class="price-current">$${price.toFixed(2)}</span>
+            ${discount > 0 ? `<span class="price-save">省 $${(wasPrice-price).toFixed(2)}</span>` : ''}
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ==================== 购物车 & 收藏 ====================
+function addToCart(displayIndex) {
+  const item = currentFilteredDeals[displayIndex];
+  if (!item) return;
+  const price = parseFloat(item.current_price);
+  if (!price) return;
+
+  const existing = cart.findIndex(c => c.name === item.name && Math.abs(c.price - price) < 0.01);
+  if (existing !== -1) {
+    cart[existing].quantity += 1;
+  } else {
+    cart.push({
+      name: item.name,
+      price,
+      quantity: 1,
+      store: item.merchant_name || item.merchant,
+      unit: extractUnit(item.description || item.name || ''),
+      originalIndex: allDeals.findIndex(d => d.name === item.name && Math.abs(parseFloat(d.current_price || 0) - price) < 0.01)
+    });
+  }
+  renderCart();
+  renderDeals(currentFilteredDeals);
+}
+
+function toggleFavorite(displayIndex) {
+  const item = currentFilteredDeals[displayIndex];
+  if (!item) return;
+  const price = parseFloat(item.current_price);
+  const existing = favorites.findIndex(f => f.name === item.name && Math.abs(f.price - price) < 0.01);
+
+  if (existing !== -1) favorites.splice(existing, 1);
+  else favorites.push({ name: item.name, price, store: item.merchant_name || item.merchant });
+
+  document.getElementById('favCount').textContent = favorites.length;
+  renderDeals(currentFilteredDeals);
+}
+
+function changeQuantity(index, delta) {
+  cart[index].quantity += delta;
+  if (cart[index].quantity < 1) cart.splice(index, 1);
+  renderCart();
+  renderDeals(currentFilteredDeals);
+}
+
+function renderCart() {
+  const container = document.getElementById('cartItems');
+  let html = '';
+
+  cart.forEach((item, i) => {
+    const subtotal = (item.price * item.quantity).toFixed(2);
+    html += `
+      <div class="cart-item" onclick="showItemDetail(${i})">
+        <div style="flex:1">
+          <div style="font-weight:500;">${item.name}</div>
+          <small style="color:var(--muted);">${item.store} ${item.unit ? '· '+item.unit : ''}</small>
+        </div>
+        <div class="cart-qty" onclick="event.stopImmediatePropagation();">
+          <button onclick="changeQuantity(${i}, -1); event.stopImmediatePropagation();">−</button>
+          <span style="font-weight:600; min-width:28px; text-align:center;">${item.quantity}</span>
+          <button onclick="changeQuantity(${i}, 1); event.stopImmediatePropagation();">+</button>
+        </div>
+        <div style="text-align:right; margin-left:0.8rem; min-width:65px;">
+          <div style="color:var(--accent3);">$${subtotal}</div>
+        </div>
+      </div>`;
+  });
+
+  container.innerHTML = html || '<p style="color:var(--muted); text-align:center; padding:3rem 0;">购物清单为空<br>点击左侧图片添加</p>';
+
+  const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const totalAmount = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+
+  document.getElementById('cartCount').textContent = `(${totalItems})`;
+  document.getElementById('cartTotal').textContent = `$${totalAmount.toFixed(2)}`;
+}
+
+function clearCart() {
+  if (confirm('确定清空购物清单吗？')) {
+    cart = [];
+    renderCart();
+    renderDeals(currentFilteredDeals);
+  }
+}
+
+// ==================== 商品详情 ====================
+function showItemDetail(cartIndex) {
+  const cartItem = cart[cartIndex];
+  if (!cartItem || cartItem.originalIndex === undefined) return;
+
+  const deal = allDeals[cartItem.originalIndex];
+  if (!deal) return;
+
+  showDetailModal(deal, cartItem);
+}
+
+function showDetailModal(deal, extraInfo) {
+  const imgUrl = getImageUrl(deal);
+  const price = parseFloat(deal.current_price);
+  const wasPrice = parseFloat(deal.original_price || price * 1.3);
+  const discount = wasPrice > price ? Math.round(((wasPrice - price) / wasPrice) * 100) : 0;
+
+  document.getElementById('detailContent').innerHTML = `
+    <h2 style="margin-bottom:1rem;">${deal.name}</h2>
+    ${imgUrl ? `<img src="${imgUrl}" style="width:100%; max-height:320px; object-fit:contain; background:#f8f8f8; border-radius:12px; margin-bottom:1.5rem;">` : ''}
+    <div style="background:var(--surface); padding:1.3rem; border-radius:12px; line-height:1.6;">
+      <div style="font-size:2rem; font-weight:700; color:var(--accent3);">$${price.toFixed(2)}</div>
+      ${discount > 0 ? `<div style="color:#ff5733; margin:0.4rem 0;">原价 $${wasPrice.toFixed(2)}　节省 ${discount}%</div>` : ''}
+      <div style="margin-top:1rem; color:var(--muted);">${deal.description || '暂无详细描述'}</div>
+      ${extraInfo && extraInfo.unit ? `<div style="margin-top:0.8rem;"><strong>规格：</strong>${extraInfo.unit}</div>` : ''}
+      <div><strong>超市：</strong>${extraInfo ? extraInfo.store : (deal.merchant_name || deal.merchant || '未知')}</div>
+    </div>
+  `;
+  document.getElementById('itemDetailModal').style.display = 'flex';
+}
+
+function hideItemDetail() {
+  document.getElementById('itemDetailModal').style.display = 'none';
+}
+
+// ==================== 收藏面板 ====================
+function toggleFavoritesPanel() {
+  const html = favorites.length ? favorites.map(item => `
+    <div style="padding:1rem 0; border-bottom:1px solid var(--border);">
+      <div style="font-weight:500;">${item.name}</div>
+      <small style="color:var(--muted);">${item.store} · $${item.price.toFixed(2)}</small>
+    </div>`).join('') : '<p style="color:var(--muted); text-align:center; padding:3rem 0;">暂无收藏</p>';
+
+  document.getElementById('favoritesList').innerHTML = html;
+  document.getElementById('favoritesModal').style.display = 'flex';
+}
+
+function hideFavoritesPanel() {
+  document.getElementById('favoritesModal').style.display = 'none';
+}
+
+// ==================== 优化逻辑 - 强化图片保留 ====================
+function startOptimization() {
+  if (cart.length === 0) return alert("购物清单为空，无法优化");
+  optimizeByDiscount();
+}
+
+function optimizeByDiscount() {
+  let optimized = cart.map(cartItem => {
+    const similar = searchHistory.find(h => {
+      if (nameSimilarity(cartItem.name, h.name) < 0.7) return false;
+      return parseFloat(h.current_price) < cartItem.price * 0.93;
+    });
+
+    const originalDeal = cartItem.originalIndex !== undefined ? allDeals[cartItem.originalIndex] : cartItem;
+
+    if (similar) {
+      return {
+        ...cartItem,
+        name: similar.name,
+        price: parseFloat(similar.current_price),
+        store: similar.merchant_name || similar.merchant || cartItem.store,
+        changed: true,
+        originalPrice: cartItem.price,
+        // 关键修复：优先替代品图片 → 回退到原始物品图片
+        imgUrl: getImageUrl(similar) || getImageUrl(originalDeal)
+      };
+    }
+    return {
+      ...cartItem,
+      changed: false,
+      imgUrl: getImageUrl(originalDeal)
+    };
+  });
+
+  tempOptimizedCart = optimized;
+  renderOptimizationComparison(cart, optimized, "按折扣率最大优化");
+  document.getElementById('optimizeModal').style.display = 'flex';
+}
+
+function switchToStoreOptimization() {
+  if (!tempOptimizedCart) return;
+  optimizeByStoreMerge();
+}
+
+function optimizeByStoreMerge() {
+  const storeTotals = {};
+  cart.forEach(item => {
+    storeTotals[item.store] = (storeTotals[item.store] || 0) + item.price * item.quantity;
+  });
+
+  const targetStore = Object.keys(storeTotals).reduce((a, b) => storeTotals[a] > storeTotals[b] ? a : b);
+
+  let optimized = cart.map(item => {
+    const originalDeal = item.originalIndex !== undefined ? allDeals[item.originalIndex] : item;
+
+    if (item.store === targetStore) {
+      return { ...item, changed: false, imgUrl: getImageUrl(originalDeal) };
+    }
+
+    const similar = searchHistory.find(h => {
+      if (nameSimilarity(item.name, h.name) < 0.65) return false;
+      return (h.merchant_name || h.merchant) === targetStore && parseFloat(h.current_price) < item.price * 0.92;
+    });
+
+    if (similar) {
+      return {
+        ...item,
+        name: similar.name,
+        price: parseFloat(similar.current_price),
+        store: targetStore,
+        changed: true,
+        originalPrice: item.price,
+        imgUrl: getImageUrl(similar) || getImageUrl(originalDeal)
+      };
+    }
+    return { ...item, changed: false, imgUrl: getImageUrl(originalDeal) };
+  });
+
+  tempOptimizedCart = optimized;
+  renderOptimizationComparison(cart, optimized, "按超市合并优化");
+  document.getElementById('optimizeModal').style.display = 'flex';
+}
+
+function renderOptimizationComparison(original, optimized, title) {
+  const groupByStore = (list) => {
+    const groups = {};
+    list.forEach(item => {
+      const s = item.store || "未知超市";
+      if (!groups[s]) groups[s] = [];
+      groups[s].push(item);
+    });
+    return groups;
+  };
+
+  const origGroups = groupByStore(original);
+  const optGroups = groupByStore(optimized);
+
+  let origHtml = '', optHtml = '';
+
+  Object.keys(origGroups).forEach(store => {
+    origHtml += `<div class="store-group"><h4>${store}</h4>`;
+    origGroups[store].forEach(item => {
+      const sub = (item.price * item.quantity).toFixed(2);
+      origHtml += `<div class="item-row" onclick="showItemDetailFromCart('${item.name}', ${item.price})"><span>${item.name} × ${item.quantity}</span><span>$${sub}</span></div>`;
+    });
+    origHtml += `</div>`;
+  });
+
+  Object.keys(optGroups).forEach(store => {
+    optHtml += `<div class="store-group"><h4>${store}</h4>`;
+    optGroups[store].forEach(item => {
+      const sub = (item.price * item.quantity).toFixed(2);
+      const changed = item.changed ? `<span class="changed">(已优化)</span>` : '';
+      optHtml += `<div class="item-row" onclick="showOptimizedItemDetail('${item.name}', ${item.price}, '${item.store}', '${changed}', '${item.imgUrl || ''}')">
+        <span>${item.name} × ${item.quantity} ${changed}</span><span>$${sub}</span>
+      </div>`;
+    });
+    optHtml += `</div>`;
+  });
+
+  document.getElementById('originalCart').innerHTML = origHtml || '<p style="color:var(--muted);">无商品</p>';
+  document.getElementById('optimizedCart').innerHTML = optHtml || '<p style="color:var(--muted);">无商品</p>';
+
+  const origTotal = original.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const optTotal = optimized.reduce((sum, i) => sum + i.price * i.quantity, 0);
+
+  document.getElementById('optimizeSummary').innerHTML = `
+    当前策略：<strong>${title}</strong><br>
+    预计节省 <strong style="color:#00d9a6;">$${(origTotal - optTotal).toFixed(2)}</strong>
+  `;
+}
+
+function showOptimizedItemDetail(name, price, store, note, imgUrl) {
+  const html = `
+    <h2 style="margin-bottom:1rem;">${name}</h2>
+    ${imgUrl ? `<img src="${imgUrl}" style="width:100%; max-height:320px; object-fit:contain; background:#f8f8f8; border-radius:12px; margin-bottom:1.5rem;" onerror="this.style.display='none'">` : ''}
+    <div style="background:var(--surface); padding:1.4rem; border-radius:12px; line-height:1.6;">
+      <div style="font-size:2.1rem; font-weight:700; color:var(--accent3);">$${parseFloat(price).toFixed(2)}</div>
+      <div style="margin-top:1rem;"><strong>超市：</strong>${store}</div>
+      ${note ? `<div style="margin-top:0.6rem; color:#00d9a6;">${note}</div>` : ''}
+      <div style="margin-top:1rem; color:var(--muted);">优化后的推荐商品</div>
+    </div>
+  `;
+  document.getElementById('detailContent').innerHTML = html;
+  document.getElementById('itemDetailModal').style.display = 'flex';
+}
+
+function showItemDetailFromCart(name, price) {
+  const cartItem = cart.find(c => c.name === name && Math.abs(c.price - price) < 0.01);
+  if (cartItem && cartItem.originalIndex !== undefined) {
+    const deal = allDeals[cartItem.originalIndex];
+    if (deal) showDetailModal(deal, cartItem);
+  }
+}
+
+function applyOptimization() {
+  if (tempOptimizedCart) {
+    cart = tempOptimizedCart.map(item => ({...item}));
+    renderCart();
+    renderDeals(currentFilteredDeals);
+    alert('✅ 优化结果已成功应用！');
+  }
+  hideOptimizationModal();
+}
+
+function hideOptimizationModal() {
+  document.getElementById('optimizeModal').style.display = 'none';
+}
+
+// 初始化
+document.addEventListener('DOMContentLoaded', () => {
+  renderSortButtons();
+  renderCart();
+  console.log('✅ 图片问题已重点修复 — 优化后清单物品现在应正常显示图片');
+});
+</script>
+</body>
+</html>
